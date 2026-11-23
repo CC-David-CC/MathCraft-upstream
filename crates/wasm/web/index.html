@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MathCraft in the browser</title>
+<title>MathCraft2</title>
 <style>
   :root { color-scheme: light dark; --accent: #2563eb; }
   body { max-width: 46rem; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif; }
@@ -23,59 +23,11 @@
 </style>
 </head>
 <body>
-<h1>MathCraft in the browser</h1>
-<p class="note">The same engine as the desktop app, compiled to WebAssembly. Press Run (or Shift+Enter) to run a cell; variables carry over from cell to cell.</p>
+<h1>MathCraft2</h1>
+<p class="note">Run a cell with Shift+Enter. Variables carry over between cells.</p>
 <div id="cells"></div>
 <div id="bar"><button id="add">Add cell</button> <button id="reset">Reset variables</button></div>
-<script type="module">
-const worker = new Worker("worker.js", { type: "module" });
-let nextId = 1;
-const pending = new Map();
-worker.onmessage = ({ data }) => pending.get(data.id)?.(data);
-const ask = (message) => new Promise((resolve) => { const id = nextId++; pending.set(id, resolve); worker.postMessage({ id, ...message }); });
-
-const cells = document.getElementById("cells");
-function addCell(code = "") {
-  const cell = document.createElement("div");
-  cell.className = "cell";
-  const input = document.createElement("textarea");
-  input.value = code;
-  input.spellcheck = false;
-  input.rows = Math.max(2, code.split("\n").length);
-  const out = document.createElement("div");
-  out.hidden = true;
-  const run = document.createElement("button");
-  run.className = "run";
-  run.textContent = "Run";
-  cell.append(input, run, out);
-  cells.append(cell);
-  const evaluate = async () => {
-    out.hidden = false;
-    out.className = "out";
-    out.textContent = "…";
-    const r = await ask({ code: input.value });
-    out.className = r.error ? "out error" : "out";
-    out.textContent = r.error ?? ((r.stdout ?? "") + (r.value ?? "")).trimEnd();
-    if (r.latex && !r.error) {
-      const l = document.createElement("div");
-      l.className = "latex";
-      l.textContent = r.latex;
-      out.append(l);
-    }
-    out.hidden = !out.textContent;
-  };
-  run.onclick = evaluate;
-  input.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || !(e.shiftKey || e.ctrlKey || e.metaKey)) return;
-    e.preventDefault();
-    evaluate();
-  });
-  input.focus();
-}
-document.getElementById("add").onclick = () => addCell();
-document.getElementById("reset").onclick = () => ask({ reset: true });
-addCell("f = sin(x) * exp(-x / 5)\ndiff(f, x)");
-addCell("solve(x**2 - 2, x)");
-</script>
+<p id="status" role="status">Starting MathCraft2…</p>
+<script type="module" src="./notebook.mjs"></script>
 </body>
 </html>
