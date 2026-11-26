@@ -64,7 +64,7 @@ function addCell(code = '') {
       const result = await ask({code:input.value});
       out.className = result.error ? 'out error' : 'out';
       out.textContent = result.error ?? ((result.stdout ?? '') + (result.value ?? '')).trimEnd();
-      if (result.latex && !result.error) {
+      if (result.latex && !result.error && result.latex !== result.value) {
         const latex = document.createElement('div');
         latex.className = 'latex';
         latex.textContent = result.latex;

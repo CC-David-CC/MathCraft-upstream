@@ -13,7 +13,7 @@
   textarea { width: 100%; box-sizing: border-box; font: 14px/1.5 ui-monospace, Menlo, monospace; padding: .6rem .7rem; border: 1px solid #8884; border-radius: 8px; resize: vertical; min-height: 3.2rem; }
   textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); }
   .out { font: 14px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; padding: .4rem .7rem; border-left: 3px solid var(--accent); margin-top: .3rem; }
-  .out.error { border-color: #dc2626; color: #dc2626; }
+  .out.error { border-color: #dc2626; color: light-dark(#a51b1b, #ff9595); }
   .latex { opacity: .6; font-size: 12px; }
   button { font: inherit; padding: .3rem .9rem; border: 1px solid #8886; border-radius: 6px; background: transparent; cursor: pointer; }
   button:hover { background: #8882; }
@@ -24,7 +24,7 @@
 </head>
 <body>
 <h1>MathCraft2</h1>
-<p class="note">Run a cell with Shift+Enter. Variables carry over between cells.</p>
+<p class="note">Tap Run or press Shift+Enter. Variables carry over between cells.</p>
 <div id="cells"></div>
 <div id="bar"><button id="add">Add cell</button> <button id="reset">Reset variables</button></div>
 <p id="status" role="status">Starting MathCraft2…</p>
