@@ -10,6 +10,57 @@ let savedRevision = 0;
 let ready = false;
 let request;
 let failure;
+let work = Promise.resolve();
+const runHistory = [];
+let workerHistory = [];
+
+function serialize(action) {
+  const task = work.then(action);
+  work = task.catch(() => {});
+  return task;
+}
+
+function invalidateRuns(start, showMessage) {
+  const affected = new Set();
+  for (const run of runHistory.splice(start)) {
+    run.invalid = true;
+    affected.add(run.output);
+  }
+  for (const out of affected) {
+    out.className = 'out';
+    out.textContent = showMessage ? 'Inputs changed. Run again to update this result.' : '';
+    out.hidden = !showMessage;
+  }
+}
+
+function resetVariables() {
+  invalidateRuns(0, false);
+  for (const out of cells.querySelectorAll('.out')) out.hidden = true;
+  return serialize(async () => {
+    await ask({reset:true});
+    workerHistory = [];
+  });
+}
+
+// The worker keeps variables in execution order, which can differ from cell order.
+// Preserve the unchanged prefix and never reuse variables from an invalidated run.
+async function runCurrent(ticket) {
+  if (ticket.invalid) return null;
+  const before = runHistory.slice(0, runHistory.indexOf(ticket));
+  if (before.length !== workerHistory.length || before.some((run, i) => run !== workerHistory[i])) {
+    await ask({reset:true});
+    workerHistory = [];
+    for (const earlier of before) {
+      if (ticket.invalid) return null;
+      await ask({code:earlier.code});
+      workerHistory.push(earlier);
+    }
+  }
+  if (ticket.invalid) return null;
+  const result = await ask({code:ticket.code});
+  workerHistory.push(ticket);
+  return ticket.invalid ? null : result;
+}
 
 worker.onmessage = ({data}) => {
   const call = pending.get(data.id);
@@ -43,10 +94,14 @@ function addCell(code = '') {
   input.spellcheck = false;
   input.rows = Math.max(2, code.split('\n').length);
   input.setAttribute('aria-label', 'Code cell ' + (cells.childElementCount + 1));
-  input.addEventListener('input', () => revision++);
   const out = document.createElement('div');
   out.hidden = true;
   out.setAttribute('role', 'status');
+  input.addEventListener('input', () => {
+    revision++;
+    const first = runHistory.findIndex(run => run.output === out);
+    if (first >= 0) invalidateRuns(first, true);
+  });
   const run = document.createElement('button');
   run.className = 'run';
   run.textContent = 'Run';
@@ -57,11 +112,14 @@ function addCell(code = '') {
   async function evaluate() {
     if (run.disabled) return;
     run.disabled = true;
+    const ticket = {output:out, code:input.value, invalid:false};
+    runHistory.push(ticket);
     out.hidden = false;
     out.className = 'out';
     out.textContent = 'Running…';
     try {
-      const result = await ask({code:input.value});
+      const result = await serialize(() => runCurrent(ticket));
+      if (!result) return;
       out.className = result.error ? 'out error' : 'out';
       out.textContent = result.error ?? ((result.stdout ?? '') + (result.value ?? '')).trimEnd();
       if (result.latex && !result.error && result.latex !== result.value) {
@@ -72,8 +130,10 @@ function addCell(code = '') {
       }
       out.hidden = !out.textContent;
     } catch (error) {
-      out.className = 'out error';
-      out.textContent = error.message;
+      if (!ticket.invalid) {
+        out.className = 'out error';
+        out.textContent = error.message;
+      }
     } finally {
       run.disabled = false;
     }
@@ -98,7 +158,7 @@ async function openProject(_name, bytes) {
       !document.cells.length || document.cells.some(code => typeof code !== 'string')) {
     throw Error('This MathCraft2 notebook format is unsupported.');
   }
-  await ask({reset:true});
+  await resetVariables();
   cells.replaceChildren();
   for (const code of document.cells) addCell(code);
   identity++;
@@ -120,9 +180,7 @@ document.getElementById('add').onclick = () => {
   revision++;
 };
 document.getElementById('reset').onclick = () => {
-  ask({reset:true}).then(() => {
-    for (const out of cells.querySelectorAll('.out')) out.hidden = true;
-  }).catch(error => {status.textContent = error.message;});
+  resetVariables().catch(error => {status.textContent = error.message;});
 };
 
 const embedded = new URLSearchParams(location.search).has('webos');
